@@ -1,0 +1,12 @@
+pandas
+numpy
+scikit-learn
+statsmodels
+prophet
+xgboost
+holidays
+joblib
+scipy
+fastapi
+uvicorn
+web3
