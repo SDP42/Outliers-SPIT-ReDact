@@ -63,7 +63,40 @@ def store_forecast_value(
     tx_hash = web3.eth.send_raw_transaction(signed.raw_transaction)
     receipt = web3.eth.wait_for_transaction_receipt(tx_hash)
 
-    return {"tx_hash": tx_hash.hex(), "status": receipt.status}
+    return {
+        "tx_hash": tx_hash.hex(),
+        "status": receipt.status,
+        "block_number": receipt.blockNumber,
+        "contract_address": contract_address,
+    }
+
+
+def get_forecast_value(
+    rpc_url: str,
+    contract_address: str,
+    abi_path: str,
+) -> Dict[str, Any]:
+    """Get the latest forecast value from the contract."""
+    web3 = Web3(Web3.HTTPProvider(rpc_url))
+    if not web3.is_connected():
+        raise RuntimeError("Unable to connect to Ethereum node.")
+
+    contract = load_contract(web3, contract_address, abi_path)
+    
+    try:
+        latest_value = contract.functions.getLatestForecast().call()
+        total_forecasts = contract.functions.totalForecasts().call()
+        
+        return {
+            "latest_value": latest_value,
+            "total_forecasts": total_forecasts,
+            "contract_address": contract_address,
+        }
+    except Exception as e:
+        return {
+            "error": str(e),
+            "contract_address": contract_address,
+        }
 
 
 if __name__ == "__main__":

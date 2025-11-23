@@ -1,16 +1,22 @@
-import React from 'react'
-import { Navigate, useLocation } from 'react-router-dom'
-
-function isAuthenticated() {
-  return Boolean(localStorage.getItem('cf_token'))
-}
+import React from "react";
+import { Navigate, useLocation } from "react-router-dom";
+import { getCurrentUser } from "../../auth/authUtils";
 
 function ProtectedRoute({ children }) {
-  const location = useLocation()
-  if (!isAuthenticated()) {
-    return <Navigate to="/login" state={{ from: location }} replace />
+  const location = useLocation();
+  const user = getCurrentUser();
+
+  if (!user) {
+    // Preserve the intended destination for redirect after login
+    const from = location.pathname.startsWith("/dashboard")
+      ? location.pathname
+      : "/dashboard";
+    return (
+      <Navigate to="/login" state={{ from: { pathname: from } }} replace />
+    );
   }
-  return children
+
+  return children;
 }
 
-export default ProtectedRoute
+export default ProtectedRoute;

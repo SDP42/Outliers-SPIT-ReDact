@@ -1,231 +1,407 @@
-import React, { useEffect, useMemo, useState } from 'react'
-import { Bar, Pie } from 'react-chartjs-2'
+import React, { useEffect, useState } from "react";
+import { Bar, Pie } from "react-chartjs-2";
 import {
   Chart as ChartJS,
   CategoryScale,
   LinearScale,
   BarElement,
-  ArcElement,
+  Title,
   Tooltip,
   Legend,
-} from 'chart.js'
-import { fetchCrm } from '../../api/crm'
+  ArcElement,
+} from "chart.js";
+import { fetchCrmSegments, fetchCustomerOffer } from "../../api/crm";
 
-ChartJS.register(CategoryScale, LinearScale, BarElement, ArcElement, Tooltip, Legend)
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  Title,
+  Tooltip,
+  Legend,
+  ArcElement
+);
 
 function CrmSection() {
-  const [rows, setRows] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [segmentFilter, setSegmentFilter] = useState('')
-  const [minMonetary, setMinMonetary] = useState('')
-  const [maxMonetary, setMaxMonetary] = useState('')
-  const [searchId, setSearchId] = useState('')
+  const [segments, setSegments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [customerId, setCustomerId] = useState("");
+  const [offer, setOffer] = useState(null);
+  const [offerLoading, setOfferLoading] = useState(false);
+
+  // Filters
+  const [selectedSegment, setSelectedSegment] = useState("All");
+  const [minMonetary, setMinMonetary] = useState("");
 
   useEffect(() => {
     const load = async () => {
       try {
-        const data = await fetchCrm()
-        setRows(data)
+        const res = await fetchCrmSegments();
+        setSegments(res);
       } catch (e) {
-        setError('Failed to load CRM data')
+        setError("Failed to load CRM data");
       } finally {
-        setLoading(false)
+        setLoading(false);
       }
+    };
+    load();
+  }, []);
+
+  const handleSearchOffer = async () => {
+    if (!customerId.trim()) {
+      setError("Please enter a Customer ID");
+      return;
     }
-    load()
-  }, [])
+    setOfferLoading(true);
+    setOffer(null);
+    setError("");
+    try {
+      const res = await fetchCustomerOffer(customerId.trim());
+      setOffer(res);
+    } catch (e) {
+      const errorMsg =
+        e.response?.data?.detail ||
+        e.message ||
+        "Customer not found or error fetching offer";
+      setError(errorMsg);
+      setOffer(null);
+      console.error("Error fetching customer offer:", e);
+    } finally {
+      setOfferLoading(false);
+    }
+  };
 
-  const filtered = useMemo(() => {
-    return rows.filter((r) => {
-      if (segmentFilter && r.segment !== segmentFilter) return false
-      if (minMonetary && r.monetary < Number(minMonetary)) return false
-      if (maxMonetary && r.monetary > Number(maxMonetary)) return false
-      return true
-    })
-  }, [rows, segmentFilter, minMonetary, maxMonetary])
+  if (loading)
+    return (
+      <div className="h-96 flex items-center justify-center glass-card">
+        <div className="flex flex-col items-center space-y-4">
+          <div className="w-12 h-12 border-4 border-classic-gold/30 border-t-classic-gold rounded-full animate-spin"></div>
+          <p className="text-classic-gold animate-pulse font-medium tracking-widest uppercase text-xs">
+            Loading CRM Data...
+          </p>
+        </div>
+      </div>
+    );
 
-  const segmentCounts = useMemo(() => {
-    const counts = {}
-    filtered.forEach((r) => {
-      counts[r.segment] = (counts[r.segment] || 0) + 1
-    })
-    return counts
-  }, [filtered])
+  // Filter Logic
+  let filtered = segments;
+  if (selectedSegment !== "All") {
+    filtered = filtered.filter((c) => c.segment === selectedSegment);
+  }
+  if (minMonetary) {
+    filtered = filtered.filter((c) => c.monetary >= Number(minMonetary));
+  }
 
-  const segmentRevenue = useMemo(() => {
-    const rev = {}
-    filtered.forEach((r) => {
-      rev[r.segment] = (rev[r.segment] || 0) + r.monetary
-    })
-    return rev
-  }, [filtered])
+  // Aggregations
+  const segmentCounts = {};
+  segments.forEach((c) => {
+    segmentCounts[c.segment] = (segmentCounts[c.segment] || 0) + 1;
+  });
 
-  if (loading) return <p>Loading CRM data...</p>
-  if (error) return <p className="text-red-400">{error}</p>
-
-  const uniqueSegments = Array.from(new Set(rows.map((r) => r.segment))).sort()
-
-  const countLabels = Object.keys(segmentCounts)
-  const countValues = Object.values(segmentCounts)
-  const revenueLabels = Object.keys(segmentRevenue)
-  const revenueValues = Object.values(segmentRevenue)
-
-  const barData = {
-    labels: countLabels,
+  const chartData = {
+    labels: Object.keys(segmentCounts),
     datasets: [
       {
-        label: 'Customers',
-        data: countValues,
-        backgroundColor: 'rgba(59, 130, 246, 0.6)',
+        label: "Customers",
+        data: Object.values(segmentCounts),
+        backgroundColor: "rgba(212, 175, 55, 0.6)",
+        borderColor: "#d4af37",
+        borderWidth: 1,
       },
     ],
-  }
+  };
 
   const pieData = {
-    labels: revenueLabels,
+    labels: Object.keys(segmentCounts),
     datasets: [
       {
-        data: revenueValues,
+        data: Object.values(segmentCounts),
         backgroundColor: [
-          '#10b981',
-          '#3b82f6',
-          '#f97316',
-          '#ef4444',
-          '#8b5cf6',
-          '#14b8a6',
-          '#eab308',
+          "rgba(212, 175, 55, 0.8)",
+          "rgba(136, 146, 176, 0.8)",
+          "rgba(248, 245, 242, 0.8)",
+          "rgba(10, 25, 47, 0.8)",
+          "rgba(212, 175, 55, 0.4)",
         ],
+        borderColor: "#0a192f",
+        borderWidth: 2,
       },
     ],
-  }
+  };
+
+  const chartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: "rgba(10, 25, 47, 0.9)",
+        titleColor: "#d4af37",
+        bodyColor: "#f8f5f2",
+        borderColor: "rgba(212, 175, 55, 0.3)",
+        borderWidth: 1,
+        padding: 10,
+      },
+    },
+    scales: {
+      x: {
+        grid: { color: "rgba(255, 255, 255, 0.05)" },
+        ticks: { color: "#8892b0" },
+      },
+      y: {
+        grid: { color: "rgba(255, 255, 255, 0.05)" },
+        ticks: { color: "#8892b0" },
+      },
+    },
+  };
+
+  // Key Metrics
+  const topSpenders = [...segments]
+    .sort((a, b) => b.monetary - a.monetary)
+    .slice(0, 5);
+  const atRisk = segments.filter(
+    (c) => c.segment === "At-Risk" || c.segment === "Hibernating"
+  ).length;
+  const newCustomers = segments.filter(
+    (c) => c.segment === "New Customers" || c.segment === "Potential Loyalist"
+  ).length;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-semibold">CRM Segmentation</h2>
-          <p className="text-sm text-slate-400">RFM-based customer segments with filters, charts, and customer lookup.</p>
-        </div>
-        <div className="flex items-center gap-2 text-sm">
+    <div style={{ marginBottom: "32px" }}>
+      <div className="space-y-6" style={{ paddingBottom: "24px" }}>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <label className="block text-xs mb-1">Search Customer ID</label>
+            <h2 className="text-3xl font-bold text-white font-serif tracking-wide">
+              CRM Segmentation
+            </h2>
+            <p className="text-classic-slate mt-1">
+              Automatically surface the customers that matter most then trigger
+              the right playbook.
+            </p>
+          </div>
+          <div className="flex items-center space-x-2 bg-classic-navy/50 p-1.5 rounded-lg border border-classic-gold/20 backdrop-blur-sm w-full md:w-auto">
             <input
               type="text"
-              value={searchId}
-              onChange={(e) => setSearchId(e.target.value)}
-              placeholder="Enter exact Customer ID"
-              className="bg-slate-900 border border-slate-700 rounded-md px-2 py-1 text-sm"
+              placeholder="Enter Customer ID..."
+              value={customerId}
+              onChange={(e) => setCustomerId(e.target.value)}
+              onKeyPress={(e) => e.key === "Enter" && handleSearchOffer()}
+              className="bg-transparent border-none text-white text-sm focus:ring-0 w-full md:w-48 placeholder-classic-slate"
             />
+            <button
+              onClick={handleSearchOffer}
+              disabled={offerLoading || !customerId}
+              className="bg-classic-gold hover:bg-yellow-600 text-classic-navy px-4 py-1.5 rounded font-semibold transition-colors text-sm whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {offerLoading ? "Loading..." : "Get Offer"}
+            </button>
           </div>
         </div>
-      </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3 lg:col-span-1">
-          <h3 className="text-sm font-semibold">Segment Filters</h3>
-          <div className="space-y-2 text-sm">
-            <div>
-              <label className="block text-xs mb-1">Segment</label>
-              <select
-                value={segmentFilter}
-                onChange={(e) => setSegmentFilter(e.target.value)}
-                className="w-full bg-slate-800 border border-slate-700 rounded-md px-2 py-1 text-sm"
-              >
-                <option value="">All</option>
-                {uniqueSegments.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-xs mb-1">Min Monetary</label>
+        {/* Overview Cards - Matching UI Design */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div
+            className="glass-card relative overflow-hidden group hover:border-classic-gold/40 transition-all"
+            style={{ padding: "24px" }}
+          >
+            <div className="absolute top-0 right-0 w-24 h-24 bg-classic-gold/5 rounded-full blur-2xl -mr-12 -mt-12"></div>
+            <h3 className="text-lg font-bold text-white mb-2 relative z-10">
+              Top Spenders
+            </h3>
+            <p className="text-sm text-classic-slate mb-4 relative z-10">
+              Identify your highest LTV customers with advanced spending and
+              engagement scores.
+            </p>
+            <button className="text-brand-green hover:text-green-400 font-semibold text-sm uppercase tracking-wide relative z-10 transition-colors">
+              OFFER 15% VIP DISCOUNT
+            </button>
+          </div>
+          <div
+            className="glass-card relative overflow-hidden group hover:border-red-400/40 transition-all"
+            style={{ padding: "24px" }}
+          >
+            <div className="absolute top-0 right-0 w-24 h-24 bg-red-400/5 rounded-full blur-2xl -mr-12 -mt-12"></div>
+            <h3 className="text-lg font-bold text-white mb-2 relative z-10">
+              At-Risk Churn
+            </h3>
+            <p className="text-sm text-classic-slate mb-4 relative z-10">
+              Detect subtle drops in activity and conversion to intervene before
+              churn happens.
+            </p>
+            <button className="text-brand-green hover:text-green-400 font-semibold text-sm uppercase tracking-wide relative z-10 transition-colors">
+              TRIGGER WIN-BACK CAMPAIGN
+            </button>
+          </div>
+          <div
+            className="glass-card relative overflow-hidden group hover:border-blue-400/40 transition-all"
+            style={{ padding: "24px" }}
+          >
+            <div className="absolute top-0 right-0 w-24 h-24 bg-blue-400/5 rounded-full blur-2xl -mr-12 -mt-12"></div>
+            <h3 className="text-lg font-bold text-white mb-2 relative z-10">
+              New Customers
+            </h3>
+            <p className="text-sm text-classic-slate mb-4 relative z-10">
+              Onboard new accounts with tailored journeys from first touch to
+              first closed deal.
+            </p>
+            <button className="text-brand-green hover:text-green-400 font-semibold text-sm uppercase tracking-wide relative z-10 transition-colors">
+              ACCELERATE TIME-TO-VALUE
+            </button>
+          </div>
+        </div>
+
+        {/* Charts & Filters */}
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <div className="xl:col-span-2 glass-card" style={{ padding: "24px" }}>
+            <div className="flex justify-between items-center mb-6">
+              <h3 className="text-lg font-semibold text-white font-serif">
+                Segment Distribution
+              </h3>
+              <div className="flex gap-2">
+                <select
+                  value={selectedSegment}
+                  onChange={(e) => setSelectedSegment(e.target.value)}
+                  className="bg-white/5 border border-white/10 rounded text-xs text-classic-slate focus:ring-classic-gold focus:border-classic-gold"
+                >
+                  <option value="All">All Segments</option>
+                  {Object.keys(segmentCounts).map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
                 <input
                   type="number"
-                  className="w-full bg-slate-800 border border-slate-700 rounded-md px-2 py-1 text-sm"
+                  placeholder="Min Spend"
                   value={minMonetary}
                   onChange={(e) => setMinMonetary(e.target.value)}
+                  className="bg-white/5 border border-white/10 rounded text-xs text-classic-slate w-24 focus:ring-classic-gold focus:border-classic-gold"
                 />
               </div>
-              <div>
-                <label className="block text-xs mb-1">Max Monetary</label>
-                <input
-                  type="number"
-                  className="w-full bg-slate-800 border border-slate-700 rounded-md px-2 py-1 text-sm"
-                  value={maxMonetary}
-                  onChange={(e) => setMaxMonetary(e.target.value)}
-                />
-              </div>
+            </div>
+            <div className="h-64">
+              <Bar data={chartData} options={chartOptions} />
+            </div>
+          </div>
+
+          <div className="glass-card flex flex-col">
+            <h3 className="text-lg font-semibold text-white font-serif mb-6">
+              Composition
+            </h3>
+            <div className="flex-1 relative">
+              <Pie
+                data={pieData}
+                options={{
+                  ...chartOptions,
+                  plugins: {
+                    legend: {
+                      display: true,
+                      position: "bottom",
+                      labels: { color: "#8892b0", font: { size: 10 } },
+                    },
+                  },
+                }}
+              />
             </div>
           </div>
         </div>
 
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 lg:col-span-1">
-          <h3 className="text-sm font-semibold mb-2">Customers per Segment</h3>
-          <Bar
-            data={barData}
-            options={{
-              plugins: { legend: { labels: { color: '#e5e7eb' } } },
-              scales: {
-                x: { ticks: { color: '#9ca3af' }, grid: { color: '#1f2937' } },
-                y: { ticks: { color: '#9ca3af' }, grid: { color: '#1f2937' } },
-              },
-            }}
-          />
-        </div>
+        {/* Error Display */}
+        {error && !loading && (
+          <div className="glass-card p-4 border border-red-400/30 bg-red-400/5 animate-slide-up">
+            <p className="text-red-400 text-sm">{error}</p>
+            {segments.length > 0 && (
+              <p className="text-classic-slate text-xs mt-2">
+                Tip: Try customer IDs like{" "}
+                {segments
+                  .slice(0, 3)
+                  .map((s) => s.customer_id)
+                  .join(", ")}
+                ...
+              </p>
+            )}
+          </div>
+        )}
 
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 lg:col-span-1">
-          <h3 className="text-sm font-semibold mb-2">Revenue by Segment</h3>
-          <Pie
-            data={pieData}
-            options={{
-              plugins: { legend: { labels: { color: '#e5e7eb' } } },
-            }}
-          />
-        </div>
-      </div>
-      {searchId && (
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
-          {(() => {
-            const match = rows.find((r) => String(r.customer_id) === searchId.trim())
-            if (!match) {
-              return <p className="text-sm text-slate-400">No customer found with ID {searchId}.</p>
-            }
-            return (
-              <div className="space-y-2 text-sm">
-                <h3 className="text-sm font-semibold mb-1">Customer {match.customer_id}</h3>
-                <p>
-                  <span className="text-slate-400">Segment:</span> {match.segment}
-                </p>
-                <p>
-                  <span className="text-slate-400">Recency (days):</span> {match.recency}
-                </p>
-                <p>
-                  <span className="text-slate-400">Frequency:</span> {match.frequency}
-                </p>
-                <p>
-                  <span className="text-slate-400">Monetary:</span> {match.monetary.toFixed(2)}
-                </p>
-                <p>
-                  <span className="text-slate-400">Last purchase:</span> {match.last_purchase}
-                </p>
-                {typeof match.R_score !== 'undefined' && (
-                  <p>
-                    <span className="text-slate-400">RFM scores:</span> R={match.R_score}, F={match.F_score}, M={
-                      match.M_score
-                    }
+        {/* Customer Offer Section */}
+        {offer && (
+          <div className="glass-card p-8 animate-slide-up border border-classic-gold/40 shadow-[0_0_30px_rgba(212,175,55,0.1)]">
+            <div className="flex flex-col md:flex-row justify-between items-start gap-8">
+              <div className="space-y-4 flex-1">
+                <div>
+                  <h3 className="text-2xl font-bold text-white font-serif mb-1">
+                    Personalised Offer
+                  </h3>
+                  <p className="text-classic-slate text-sm">
+                    Generated for Customer{" "}
+                    <span className="text-classic-gold font-mono">
+                      #{offer.customer_id}
+                    </span>
                   </p>
-                )}
+                </div>
+
+                <div className="grid grid-cols-3 gap-4 py-4 border-y border-classic-gold/10">
+                  <div>
+                    <p className="text-xs text-classic-slate uppercase">
+                      Segment
+                    </p>
+                    <p className="text-white font-medium">{offer.segment}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-classic-slate uppercase">
+                      Loyalty
+                    </p>
+                    <p className="text-classic-gold font-medium">
+                      {offer.loyalty_label}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-classic-slate uppercase">
+                      Wallet
+                    </p>
+                    <p
+                      className="text-classic-slate font-mono text-xs truncate"
+                      title={offer.loyalty_wallet}
+                    >
+                      {offer.loyalty_wallet}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="bg-classic-gold/10 border border-classic-gold/20 p-4 rounded-lg">
+                  <p className="text-classic-gold font-semibold text-sm mb-2">
+                    {offer.offer?.offer_type || "Personalized Offer"}
+                  </p>
+                  <p className="text-classic-slate text-sm">
+                    {offer.offer?.message || "Special offer tailored for you!"}
+                  </p>
+                  {offer.offer?.discount_percent && (
+                    <p className="text-classic-gold font-bold text-lg mt-2">
+                      {offer.offer.discount_percent}% Discount
+                    </p>
+                  )}
+                </div>
               </div>
-            )
-          })()}
-        </div>
-      )}
+
+              <div className="w-full md:w-64 bg-gradient-to-br from-classic-gold to-yellow-600 p-6 rounded-xl shadow-lg text-classic-navy flex flex-col items-center justify-center text-center transform rotate-1 hover:rotate-0 transition-transform duration-300">
+                <div className="w-12 h-12 bg-classic-navy/10 rounded-full flex items-center justify-center mb-3">
+                  <span className="text-2xl">🎁</span>
+                </div>
+                <p className="font-bold font-serif text-lg mb-1">
+                  Exclusive Reward
+                </p>
+                <p className="text-xs opacity-80 mb-4">Valid for 24 hours</p>
+                <button className="bg-classic-navy text-classic-gold px-4 py-2 rounded text-sm font-bold w-full hover:bg-opacity-90 transition-colors">
+                  Claim Now
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
-  )
+  );
 }
 
-export default CrmSection
+export default CrmSection;

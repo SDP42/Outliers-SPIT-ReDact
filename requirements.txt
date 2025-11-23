@@ -10,3 +10,7 @@ scipy
 fastapi
 uvicorn
 web3
+requests
+pytrends
+yfinance
+vaderSentiment

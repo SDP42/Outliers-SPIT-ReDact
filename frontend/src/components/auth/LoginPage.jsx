@@ -1,39 +1,41 @@
-import React, { useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import React, { useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 
 const DEMO_USERS = {
-  admin: { password: 'admin123', role: 'admin' },
-  analyst: { password: 'analyst123', role: 'analyst' },
-}
+  admin: { password: "admin123", role: "admin" },
+  analyst: { password: "analyst123", role: "analyst" },
+};
 
 function LoginPage() {
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
-  const navigate = useNavigate()
-  const location = useLocation()
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const handleSubmit = (e) => {
-    e.preventDefault()
-    const user = DEMO_USERS[username]
+    e.preventDefault();
+    const user = DEMO_USERS[username];
     if (!user || user.password !== password) {
-      setError('Invalid credentials')
-      return
+      setError("Invalid credentials");
+      return;
     }
 
     // Very simple JWT-like payload; in production use a real backend-issued JWT
-    const payload = { sub: username, role: user.role }
-    const token = btoa(JSON.stringify(payload))
-    localStorage.setItem('cf_token', token)
+    const payload = { sub: username, role: user.role };
+    const token = btoa(JSON.stringify(payload));
+    localStorage.setItem("cf_token", token);
 
-    const from = location.state?.from?.pathname || '/'
-    navigate(from, { replace: true })
-  }
+    const from = location.state?.from?.pathname || "/dashboard";
+    navigate(from, { replace: true });
+  };
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-950">
       <div className="w-full max-w-md bg-slate-900 border border-slate-700 rounded-xl p-8 shadow-xl">
-        <h1 className="text-2xl font-semibold mb-6 text-center">ChainForecast Login</h1>
+        <h1 className="text-2xl font-semibold mb-6 text-center">
+          ChainForecast Login
+        </h1>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-sm mb-1">Username</label>
@@ -65,7 +67,7 @@ function LoginPage() {
         </form>
       </div>
     </div>
-  )
+  );
 }
 
-export default LoginPage
+export default LoginPage;
